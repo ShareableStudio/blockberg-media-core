@@ -20,7 +20,7 @@ A free file manager and media library for any PHP app. Works with any editor, or
 
 - Folders, search, sorting and a filter by type, as a grid or a list
 - Upload by dropping files anywhere on the page
-- Rename, move, duplicate, delete and download
+- Rename, move, duplicate, delete and download, with buttons or a right click
 - Alt text and caption for every picture
 - A picture editor: crop, turn, mirror, make smaller, and save over the file or as a copy
 - In English and Vietnamese, with the keyboard, and on a phone

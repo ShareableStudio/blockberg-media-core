@@ -33,6 +33,7 @@ final class MoveItems implements Action
     public function __construct(
         array $paths,
         public readonly StoragePath $target,
+        public readonly bool $isConfirmed = false,
     ) {
         $this->selection = new Selection($paths);
     }
@@ -60,6 +61,8 @@ final class MoveItems implements Action
             }
             $moves[$to->value] = [$item, $to];
         }
+
+        $services->hooks->beforeMove(array_column(array_values($moves), 0), $this->target, $this->isConfirmed);
 
         $moved = [];
         foreach ($moves as [$item, $to]) {

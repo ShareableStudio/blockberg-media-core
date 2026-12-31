@@ -20,7 +20,8 @@ use Blockberg\Media\Exception\StorageException;
 /**
  * Where the files are. Every method may throw a StorageException.
  *
- * Nothing replaces an existing file unless it is asked to.
+ * Nothing replaces an existing file unless it is asked to. The main folder itself can't be written, moved, copied,
+ * deleted or created, nor a folder be put into itself: these throw an InvalidPathException.
  */
 interface Storage
 {

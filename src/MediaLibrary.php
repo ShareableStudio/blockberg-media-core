@@ -14,10 +14,15 @@ declare(strict_types=1);
 namespace Blockberg\Media;
 
 use Blockberg\Media\Action\Browse\ShowSettings;
+use Blockberg\Media\Details\DataDetailsStore;
 use Blockberg\Media\Details\JsonDetailsStore;
 use Blockberg\Media\Exception\AccessDeniedException;
+use Blockberg\Media\Exception\ConfigException;
 use Blockberg\Media\Exception\CsrfException;
 use Blockberg\Media\Exception\MediaException;
+use Blockberg\Media\Floe\Floe;
+use Blockberg\Media\Floe\StoresData;
+use Blockberg\Media\Floe\StoresFiles;
 use Blockberg\Media\Http\AppPage;
 use Blockberg\Media\Http\Assets;
 use Blockberg\Media\Http\Input;
@@ -25,6 +30,7 @@ use Blockberg\Media\Http\Responder;
 use Blockberg\Media\Http\Router;
 use Blockberg\Media\Image\GdDriver;
 use Blockberg\Media\Image\ImageDriver;
+use Blockberg\Media\Image\ImageSizes;
 use Blockberg\Media\Image\ImagickDriver;
 use Blockberg\Media\Image\Thumbnails;
 use Blockberg\Media\Library\ActionRunner;
@@ -38,6 +44,7 @@ use Blockberg\Media\Security\UrlDownload;
 use Blockberg\Media\Security\UrlGuard;
 use Blockberg\Media\Storage\LocalStorage;
 use Blockberg\Media\Storage\PrivateFiles;
+use Blockberg\Media\Storage\Storage;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7Server\ServerRequestCreator;
 use Psr\Http\Message\ResponseInterface;
@@ -65,7 +72,7 @@ final class MediaLibrary implements RequestHandlerInterface
         $this->csrf = $config->csrf ?? new SessionCsrf();
         $this->names = new Names($config->floes);
         $this->assets = new Assets(dirname(__DIR__) . '/dist');
-        $this->page = new AppPage($this->assets, $config->url);
+        $this->page = new AppPage($this->assets, $config->url, $config->styles, $config->title, $config->logo, $config->locale);
         $this->runner = new ActionRunner($config->access, function () use ($config): Services {
             $this->releaseSession();
 
@@ -190,19 +197,57 @@ final class MediaLibrary implements RequestHandlerInterface
 
     private static function services(Config $config): Services
     {
-        $files = new PrivateFiles($config->dataFolder);
+        $files = self::floe($config, StoresData::class)?->dataStorage() ?? self::privateFiles($config);
+        $storage = self::storage($config);
         $images = $config->images ?? self::imageDriver();
 
         return new Services(
             $config,
-            $config->storage ?? new LocalStorage($config->folder),
-            $config->details ?? new JsonDetailsStore($files),
-            new FileTypeGuard($config->extensions, $config->allowSvg, $config->maxPixels),
+            $storage,
+            $config->details ?? ($files instanceof PrivateFiles ? new JsonDetailsStore($files) : new DataDetailsStore($files)),
+            new FileTypeGuard($config->extensions, $config->allowSvg, $config->maxPixels, $config->moreTypes),
             new UrlDownload(new UrlGuard(), new CurlFetcher()),
             $images,
             new Thumbnails($files, $images),
             $config->access,
+            // On this server opening a picture is as fast as looking its size up.
+            self::floe($config, StoresFiles::class) === null ? null : new ImageSizes($files),
         );
+    }
+
+    private static function privateFiles(Config $config): PrivateFiles
+    {
+        // Now, not after the first file was changed.
+        if ($config->dataFolder === '' && self::floe($config, StoresFiles::class) !== null) {
+            throw new ConfigException('Thumbnails and texts need a place: give "dataFolder", a folder nobody can open in a browser.');
+        }
+
+        return new PrivateFiles($config->dataFolder);
+    }
+
+    private static function storage(Config $config): Storage
+    {
+        return $config->storage ?? self::floe($config, StoresFiles::class)?->storage() ?? new LocalStorage($config->folder);
+    }
+
+    /**
+     * The floe that takes this part. Config made sure that there is one at most.
+     *
+     * @template T of Floe
+     *
+     * @param class-string<T> $part
+     *
+     * @return T|null
+     */
+    private static function floe(Config $config, string $part): ?Floe
+    {
+        foreach ($config->floes as $floe) {
+            if ($floe instanceof $part) {
+                return $floe;
+            }
+        }
+
+        return null;
     }
 
     private static function imageDriver(): ?ImageDriver

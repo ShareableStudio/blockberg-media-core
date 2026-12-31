@@ -58,7 +58,7 @@ final class GdDriver implements ImageDriver
         $written = match ($targetMime) {
             'image/jpeg' => imagejpeg($this->onWhite($image), $target, 85),
             'image/png' => imagepng($image, $target),
-            'image/gif' => imagegif($image, $target),
+            'image/gif' => $this->writeGif($image, $target),
             'image/webp' => imagewebp($image, $target, 82),
             default => false,
         };
@@ -154,6 +154,38 @@ final class GdDriver implements ImageDriver
         imagecopyresampled($result, $image, 0, 0, $box->x, $box->y, $newWidth, $newHeight, $box->width, $box->height);
 
         return $result;
+    }
+
+    /**
+     * GD writes a transparent GIF as an opaque, black one. So one of the 256 colours is set aside for the pixels that are
+     * at least half transparent.
+     */
+    private function writeGif(\GdImage $image, string $target): bool
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $result = null;
+        $clear = 0;
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                if (imagecolorat($image, $x, $y) >> 24 < 64) {
+                    continue;
+                }
+                if ($result === null) {
+                    $opaque = $this->onWhite($image);
+                    $result = $this->onWhite($image);
+                    imagetruecolortopalette($result, true, 255);
+                    // Choosing the colours rounds them; this puts back what they were.
+                    imagecolormatch($opaque, $result);
+                    unset($opaque);
+                    $clear = (int) imagecolorallocate($result, 0, 0, 0);
+                    imagecolortransparent($result, $clear);
+                }
+                imagesetpixel($result, $x, $y, $clear);
+            }
+        }
+
+        return imagegif($result ?? $image, $target);
     }
 
     /** JPEG has no transparency; without this it would turn black. */

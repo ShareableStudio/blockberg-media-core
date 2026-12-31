@@ -13,7 +13,7 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Image;
 
-use Blockberg\Media\Storage\PrivateFiles;
+use Blockberg\Media\Storage\DataStorage;
 use Blockberg\Media\Storage\StoragePath;
 use Blockberg\Media\Storage\StoredItem;
 use Blockberg\Media\Storage\TemporaryFile;
@@ -31,7 +31,7 @@ final class Thumbnails
     private const AREA = 'thumbnails';
 
     public function __construct(
-        private readonly PrivateFiles $files,
+        private readonly DataStorage $files,
         private readonly ?ImageDriver $driver,
     ) {
     }

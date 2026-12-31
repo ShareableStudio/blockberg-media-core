@@ -51,13 +51,117 @@ final class ImageInfo
         return $orientation >= 5 ? new self($this->height, $this->width, $this->mime) : $this;
     }
 
+    /** The EXIF orientation, 1 to 8. The drivers turn a JPEG upright, but not a PNG or WebP. */
+    public static function orientation(string $content, string $mime): int
+    {
+        if ($mime === 'image/jpeg') {
+            return JpegMetadata::orientation($content);
+        }
+
+        foreach (self::parts($content, $mime) as $name => [$offset, $length]) {
+            if ($name === 'eXIf' || $name === 'EXIF') {
+                $exif = substr($content, $offset, $length);
+
+                // Some programs write the mark that belongs to JPEG here too.
+                return JpegMetadata::orientationInTiff(str_starts_with($exif, "Exif\0\0") ? substr($exif, 6) : $exif);
+            }
+        }
+
+        return 1;
+    }
+
     public static function isAnimated(string $content, string $mime): bool
     {
         return match ($mime) {
-            // Each frame starts with a graphic control block followed by an image or another extension.
-            'image/gif' => preg_match_all('/\x00\x21\xF9\x04.{4}\x00[\x2C\x21]/s', $content) > 1,
-            'image/webp' => str_contains(substr($content, 0, 64), 'ANIM'),
+            'image/gif' => self::hasTwoFrames($content),
+            // A bit of the first part says so.
+            'image/webp' => substr($content, 12, 4) === 'VP8X' && (ord($content[20] ?? "\0") & 2) !== 0,
+            'image/png' => self::hasPart($content, $mime, 'acTL'),
             default => false,
         };
+    }
+
+    private static function hasPart(string $content, string $mime, string $wanted): bool
+    {
+        foreach (self::parts($content, $mime) as $name => $place) {
+            if ($name === $wanted) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The parts of a PNG or WebP file.
+     *
+     * @return \Generator<string, array{int, int}> name => where its data starts, and how long it is
+     */
+    private static function parts(string $content, string $mime): \Generator
+    {
+        $isPng = $mime === 'image/png';
+        if (!$isPng && $mime !== 'image/webp') {
+            return;
+        }
+
+        $size = strlen($content);
+        for ($position = $isPng ? 8 : 12; $position + 8 <= $size; $position = $next) {
+            if ($isPng) {
+                $length = unpack('N', $content, $position)[1];
+                $name = substr($content, $position + 4, 4);
+                // A checksum follows.
+                $next = $position + 12 + $length;
+            } else {
+                $name = substr($content, $position, 4);
+                $length = unpack('V', $content, $position + 4)[1];
+                $next = $position + 8 + $length + $length % 2;
+            }
+
+            yield $name => [$position + 8, $length];
+        }
+    }
+
+    /** Walks the blocks of a GIF. One that is damaged is read as far as it makes sense. */
+    private static function hasTwoFrames(string $gif): bool
+    {
+        $size = strlen($gif);
+        $position = 13 + self::paletteBytes($gif, 10);
+        $frames = 0;
+        while ($position < $size) {
+            $block = $gif[$position];
+            if ($block === ';') {
+                return false;
+            }
+            if ($block !== ',' && $block !== '!') {
+                // Programs skip what they don't know.
+                $position++;
+
+                continue;
+            }
+
+            if ($block === ',') {
+                if (++$frames > 1) {
+                    return true;
+                }
+                // Place and size, perhaps a palette, and a byte for the compression.
+                $position += 11 + self::paletteBytes($gif, $position + 9);
+            } else {
+                $position += 2;
+            }
+            // Pieces with their length in front; the last one is empty.
+            while ($position < $size && $gif[$position] !== "\0") {
+                $position += ord($gif[$position]) + 1;
+            }
+            $position++;
+        }
+
+        return false;
+    }
+
+    private static function paletteBytes(string $gif, int $flagsAt): int
+    {
+        $flags = ord($gif[$flagsAt] ?? "\0");
+
+        return ($flags & 0x80) === 0 ? 0 : 3 << (($flags & 7) + 1);
     }
 }

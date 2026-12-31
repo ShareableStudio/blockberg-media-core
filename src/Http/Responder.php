@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Blockberg\Media\Http;
 
 use Blockberg\Media\Exception\AccessDeniedException;
+use Blockberg\Media\Exception\ConfirmationException;
 use Blockberg\Media\Exception\ConflictException;
 use Blockberg\Media\Exception\CsrfException;
 use Blockberg\Media\Exception\DisabledException;
@@ -21,6 +22,7 @@ use Blockberg\Media\Exception\FileTooLargeException;
 use Blockberg\Media\Exception\FileTypeException;
 use Blockberg\Media\Exception\MediaException;
 use Blockberg\Media\Exception\NotFoundException;
+use Blockberg\Media\Exception\RefusedException;
 use Blockberg\Media\Library\FileContent;
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Stream;
@@ -64,12 +66,14 @@ final class Responder
         $status = match ($error::class) {
             AccessDeniedException::class, CsrfException::class, DisabledException::class => 403,
             NotFoundException::class => 404,
-            ConflictException::class => 409,
+            ConflictException::class, RefusedException::class, ConfirmationException::class => 409,
             FileTooLargeException::class => 413,
             FileTypeException::class => 415,
             default => 422,
         };
 
-        return self::json(['error' => $error->getMessage(), 'code' => $error->errorCode()], $status);
+        $questions = $error instanceof ConfirmationException ? ['questions' => $error->questions] : [];
+
+        return self::json(['error' => $error->getMessage(), 'code' => $error->errorCode()] + $questions, $status);
     }
 }

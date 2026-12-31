@@ -33,6 +33,7 @@ final class EditImage implements Action
         public readonly StoragePath $file,
         public readonly ImageEdit $edit,
         public readonly bool $asCopy = false,
+        public readonly bool $isConfirmed = false,
     ) {
         if ($edit->changesNothing()) {
             throw new InvalidInputException('Nothing was changed.');
@@ -54,6 +55,9 @@ final class EditImage implements Action
         if (ImageInfo::isAnimated($picture->content(), $mime)) {
             throw new ImageException('A moving picture can\'t be edited: it would stand still.');
         }
+        if (!$this->asCopy) {
+            $services->hooks->beforeEdit($services->storedFile($this->file), $this->isConfirmed);
+        }
 
         $result = new TemporaryFile();
         $services->images?->edit($picture->path, $mime, $result->path, $mime, $this->edit);
@@ -69,7 +73,7 @@ final class EditImage implements Action
         if ($this->asCopy) {
             $services->details->copy($this->file, $target);
         } else {
-            $services->thumbnails->forget($this->file);
+            $services->forget($this->file);
         }
 
         $file = $services->describePath($target);

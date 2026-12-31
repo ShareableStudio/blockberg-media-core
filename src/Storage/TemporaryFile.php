@@ -69,6 +69,22 @@ final class TemporaryFile
         return $file;
     }
 
+    /**
+     * Takes over the content of another file, which is then gone.
+     *
+     * @throws StorageException
+     */
+    public function take(string $path): void
+    {
+        // A link would be moved itself, and still show a file that is somewhere else.
+        if (is_link($path) || !is_file($path)) {
+            throw new StorageException('The file with the new content does not exist.');
+        }
+        if (realpath($path) !== realpath($this->path) && !@rename($path, $this->path)) {
+            throw new StorageException('Could not write a temporary file.');
+        }
+    }
+
     public function content(): string
     {
         $content = @file_get_contents($this->path);

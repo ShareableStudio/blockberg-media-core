@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Blockberg\Media\Http;
 
+use Blockberg\Media\Config;
 use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 
@@ -23,14 +24,19 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class AppPage
 {
-    private const LOCALES = ['en', 'vi'];
-
     /** What the page itself reads from its address; the rest belongs to the application and stays. */
     private const OWN_VALUES = ['r', 'locale', 'picker', 'name', 'v'];
 
+    /**
+     * @param list<string> $styles
+     */
     public function __construct(
         private readonly Assets $assets,
         private readonly string $mediaUrl,
+        private readonly array $styles = [],
+        private readonly ?string $title = null,
+        private readonly ?string $logo = null,
+        private readonly ?string $locale = null,
     ) {
     }
 
@@ -39,13 +45,15 @@ final class AppPage
      */
     public function show(array $query): ResponseInterface
     {
-        $locale = in_array($query['locale'] ?? null, self::LOCALES, true) ? $query['locale'] : '';
+        $locale = $this->locale ?? (in_array($query['locale'] ?? null, Config::LOCALES, true) ? $query['locale'] : '');
+        $styles = array_map(static fn (string $style): string => '<link rel="stylesheet" href="' . self::escape($style) . '">', $this->styles);
 
         return $this->page(200, $locale, sprintf(
-            '<link rel="stylesheet" href="%s"><script type="module" src="%s"></script>',
+            '<link rel="stylesheet" href="%s">%s<script type="module" src="%s"></script>',
             $this->asset(Assets::APP_STYLE, $query),
+            implode('', $styles),
             $this->asset(Assets::APP_SCRIPT, $query),
-        ), '<div id="app"></div><noscript>Blockberg Media needs JavaScript.</noscript>');
+        ), '<div id="app"' . $this->look() . '></div><noscript>Blockberg Media needs JavaScript.</noscript>');
     }
 
     public function refuse(string $reason): ResponseInterface
@@ -53,12 +61,29 @@ final class AppPage
         return $this->page(403, 'en', '', '<p>' . self::escape($reason) . '</p>');
     }
 
+    /** What the screens show of the application, as attributes; none when nothing was set. */
+    private function look(): string
+    {
+        return ($this->title === null ? '' : ' data-title="' . self::escape(self::trimmed($this->title)) . '"')
+            . ($this->logo === null ? '' : ' data-logo="' . self::escape($this->logo) . '"')
+            . ($this->locale === null ? '' : ' data-fixed-locale');
+    }
+
+    /** Also without the spaces trim() doesn't know: a title of only those would leave the page without a name. */
+    private static function trimmed(string $title): string
+    {
+        return preg_replace('/^[\s\p{Z}\x{200B}\x{FEFF}]+|[\s\p{Z}\x{200B}\x{FEFF}]+$/u', '', $title) ?? trim($title);
+    }
+
     private function page(int $status, string $locale, string $head, string $body): ResponseInterface
     {
         $language = $locale === '' ? '' : sprintf(' lang="%s" data-locale="%1$s"', $locale);
+        // A page always needs a name. Without a title the screens put it in the language of the user.
+        $title = self::trimmed($this->title ?? 'Blockberg Media');
+        $title = $title === '' ? 'Library' : $title;
         $html = '<!DOCTYPE html><html' . $language . '><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">'
-            . '<title>Blockberg Media</title>' . $head . '</head><body>' . $body . '</body></html>';
+            . '<title>' . self::escape($title) . '</title>' . $head . '</head><body>' . $body . '</body></html>';
 
         return new Response($status, [
             'Content-Type' => 'text/html; charset=utf-8',
@@ -73,14 +98,16 @@ final class AppPage
     private function policy(): string
     {
         $media = "'self'";
-        if (preg_match('#^https?://[a-z0-9.\-]+(:\d+)?(?=/|$)#i', $this->mediaUrl, $origin) === 1) {
-            $media .= ' ' . $origin[0];
+        $origin = Config::originOf($this->mediaUrl);
+        if ($origin !== '') {
+            $media .= ' ' . $origin;
         }
 
         return implode('; ', [
             "default-src 'none'",
             "script-src 'self'",
             "style-src 'self'",
+            "font-src 'self'",
             "connect-src 'self'",
             "img-src $media blob: data:",
             "media-src $media",

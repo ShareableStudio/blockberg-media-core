@@ -62,6 +62,12 @@ final class Input
         return is_string($token) ? $token : '';
     }
 
+    /** Whether the user agreed, never from the address: the screens keep theirs, and would agree to everything. */
+    public function isConfirmed(): bool
+    {
+        return $this->toFlag('confirmed', $this->body['confirmed'] ?? false);
+    }
+
     public function number(string $name, ?int $default = null): int
     {
         $value = filter_var($this->values[$name] ?? $default, FILTER_VALIDATE_INT);
@@ -71,7 +77,7 @@ final class Input
 
     public function flag(string $name): bool
     {
-        return filter_var($this->values[$name] ?? false, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? throw $this->wrong($name);
+        return $this->toFlag($name, $this->values[$name] ?? false);
     }
 
     public function path(string $name): StoragePath
@@ -165,6 +171,11 @@ final class Input
         }
 
         return is_array($body) ? $body : throw new InvalidInputException('The request has to be a JSON object.');
+    }
+
+    private function toFlag(string $name, mixed $value): bool
+    {
+        return filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? throw $this->wrong($name);
     }
 
     private function wrong(string $name): InvalidInputException

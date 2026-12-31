@@ -16,12 +16,15 @@ namespace Blockberg\Media\Library;
 use Blockberg\Media\Access\Access;
 use Blockberg\Media\Access\Permission;
 use Blockberg\Media\Config;
+use Blockberg\Media\Details\Details;
 use Blockberg\Media\Details\DetailsStore;
+use Blockberg\Media\Details\ReadsManyDetails;
 use Blockberg\Media\Exception\FileTooLargeException;
 use Blockberg\Media\Exception\ImageException;
 use Blockberg\Media\Exception\NotFoundException;
 use Blockberg\Media\Image\ImageDriver;
 use Blockberg\Media\Image\ImageInfo;
+use Blockberg\Media\Image\ImageSizes;
 use Blockberg\Media\Image\JpegMetadata;
 use Blockberg\Media\Image\Thumbnails;
 use Blockberg\Media\Security\FileTypeGuard;
@@ -39,6 +42,7 @@ use Blockberg\Media\Storage\TemporaryFile;
 final class Services
 {
     public readonly Names $names;
+    public readonly Hooks $hooks;
 
     public function __construct(
         public readonly Config $config,
@@ -49,8 +53,10 @@ final class Services
         public readonly ?ImageDriver $images,
         public readonly Thumbnails $thumbnails,
         private readonly Access $access,
+        private readonly ?ImageSizes $sizes = null,
     ) {
         $this->names = new Names($config->floes);
+        $this->hooks = new Hooks($config->floes, $storage, $types);
     }
 
     /** For what is shown in a list. Whether an action may run is decided by the ActionRunner alone. */
@@ -89,33 +95,43 @@ final class Services
 
     public function describe(StoredItem $item): MediaFile
     {
-        $type = $this->types->typeOf($item->path) ?? throw new NotFoundException('The file does not exist.');
-        $details = $this->details->get($item->path);
-        $size = null;
+        return $this->describeAll([$item])[0];
+    }
 
-        if ($type->isRaster()) {
-            $stream = $this->storage->read($item->path);
-            try {
-                $header = (string) stream_get_contents($stream, ImageInfo::HEADER_BYTES);
-            } finally {
-                fclose($stream);
+    /**
+     * @param list<StoredItem> $items
+     *
+     * @return list<MediaFile>
+     */
+    public function describeAll(array $items): array
+    {
+        $paths = array_map(static fn (StoredItem $item): StoragePath => $item->path, $items);
+        $details = $this->details instanceof ReadsManyDetails ? $this->details->getMany($paths) : [];
+
+        $pictures = array_values(array_filter($items, fn (StoredItem $item): bool => $this->types->typeOf($item->path)?->isRaster() === true));
+        // Remembered for lists only: many uploads would write the same list again and again.
+        $sizes = count($items) > 1 ? $this->sizes?->of($pictures, $this->measure(...)) : null;
+        if ($sizes === null) {
+            $sizes = [];
+            foreach ($pictures as $item) {
+                $sizes[$item->path->value] = $this->measure($item);
             }
-            $size = ImageInfo::fromString($header)
-                ?->upright($type->mime === 'image/jpeg' ? JpegMetadata::orientation($header) : 1);
         }
 
-        return new MediaFile(
-            $item->path,
-            $this->config->url . '/' . implode('/', array_map('rawurlencode', explode('/', $item->path->value))),
-            $type->mime,
-            $type->kind,
-            $item->size,
-            $item->modified,
-            $details->alt,
-            $details->caption,
-            $size?->width,
-            $size?->height,
-        );
+        return array_map(fn (StoredItem $item): MediaFile => $this->mediaFile(
+            $item,
+            $details[$item->path->value] ?? $this->details->get($item->path),
+            $sizes[$item->path->value] ?? null,
+        ), $items);
+    }
+
+    /** After an item left its path, or its content changed. */
+    public function forget(StoragePath $path, bool $isFolder = false): void
+    {
+        $this->thumbnails->forget($path);
+        if ($isFolder) {
+            $this->sizes?->forget($path);
+        }
     }
 
     public function describePath(StoragePath $path): MediaFile
@@ -169,5 +185,44 @@ final class Services
     public function dispatch(object $event): void
     {
         $this->config->events?->dispatch($event);
+    }
+
+    /**
+     * @param array{int, int}|null $size
+     */
+    private function mediaFile(StoredItem $item, Details $details, ?array $size): MediaFile
+    {
+        $type = $this->types->typeOf($item->path) ?? throw new NotFoundException('The file does not exist.');
+
+        return new MediaFile(
+            $item->path,
+            $this->config->url . '/' . implode('/', array_map('rawurlencode', explode('/', $item->path->value))),
+            $type->mime,
+            $type->kind,
+            $item->size,
+            $item->modified,
+            $details->alt,
+            $details->caption,
+            $size[0] ?? null,
+            $size[1] ?? null,
+        );
+    }
+
+    /**
+     * @return array{int, int}|null the size people see, from the header of the picture
+     */
+    private function measure(StoredItem $item): ?array
+    {
+        $stream = $this->storage->read($item->path);
+        try {
+            $header = (string) stream_get_contents($stream, ImageInfo::HEADER_BYTES);
+        } finally {
+            fclose($stream);
+        }
+
+        $isJpeg = $this->types->typeOf($item->path)?->mime === 'image/jpeg';
+        $size = ImageInfo::fromString($header)?->upright($isJpeg ? JpegMetadata::orientation($header) : 1);
+
+        return $size === null ? null : [$size->width, $size->height];
     }
 }

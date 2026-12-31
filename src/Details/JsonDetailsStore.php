@@ -18,7 +18,7 @@ use Blockberg\Media\Storage\PrivateFiles;
 use Blockberg\Media\Storage\StoragePath;
 
 /** One JSON file for each folder, so the library needs no database. */
-final class JsonDetailsStore implements DetailsStore
+final class JsonDetailsStore implements ReadsManyDetails
 {
     private const AREA = 'details';
     private const FILE = 'details.json';
@@ -31,9 +31,19 @@ final class JsonDetailsStore implements DetailsStore
 
     public function get(StoragePath $file): Details
     {
-        $entry = $this->load($file->parent())[$file->name()] ?? [];
+        return $this->getMany([$file])[$file->value];
+    }
 
-        return new Details((string) ($entry['alt'] ?? ''), (string) ($entry['caption'] ?? ''));
+    public function getMany(array $files): array
+    {
+        $folders = $details = [];
+        foreach ($files as $file) {
+            $folder = $file->parent();
+            $entry = ($folders[$folder->value] ??= $this->load($folder))[$file->name()] ?? [];
+            $details[$file->value] = new Details((string) ($entry['alt'] ?? ''), (string) ($entry['caption'] ?? ''));
+        }
+
+        return $details;
     }
 
     public function set(StoragePath $file, Details $details): void

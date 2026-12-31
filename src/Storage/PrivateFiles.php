@@ -17,13 +17,13 @@ use Blockberg\Media\Exception\ConfigException;
 use Blockberg\Media\Exception\StorageException;
 
 /**
- * The library's own files: details and thumbnails. Not reachable through a StoragePath.
+ * The library's own data in a folder on this server.
  *
  * What belongs to `images/cat.jpg` is kept below a folder of the same path, so a whole folder moves in one step.
  *
  * @internal
  */
-final class PrivateFiles
+final class PrivateFiles implements DataStorage
 {
     private ?string $root = null;
 
@@ -50,6 +50,16 @@ final class PrivateFiles
         }
 
         return $content;
+    }
+
+    public function readMany(string $area, array $paths, string $name): array
+    {
+        $contents = [];
+        foreach ($paths as $path) {
+            $contents[$path->value] = $this->read($area, $path, $name);
+        }
+
+        return array_filter($contents, static fn (?string $content): bool => $content !== null);
     }
 
     public function write(string $area, StoragePath $path, string $name, string $content): void

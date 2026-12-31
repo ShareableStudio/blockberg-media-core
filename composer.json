@@ -43,7 +43,7 @@
     },
     "support": {
         "issues": "https://github.com/ShareableStudio/blockberg-media/issues",
-        "source": "https://github.com/ShareableStudio/blockberg-media/tree/v1.0.0/packages/core",
-        "docs": "https://github.com/ShareableStudio/blockberg-media/tree/v1.0.0/docs"
+        "source": "https://github.com/ShareableStudio/blockberg-media/tree/v1.1.0/packages/core",
+        "docs": "https://github.com/ShareableStudio/blockberg-media/tree/v1.1.0/docs"
     }
 }

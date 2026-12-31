@@ -28,8 +28,10 @@ final class DeleteItems implements Action
     /**
      * @param list<StoragePath> $paths
      */
-    public function __construct(array $paths)
-    {
+    public function __construct(
+        array $paths,
+        public readonly bool $isConfirmed = false,
+    ) {
         $this->selection = new Selection($paths);
     }
 
@@ -44,12 +46,13 @@ final class DeleteItems implements Action
     public function run(Services $services): array
     {
         $items = array_map($services->item(...), $this->selection->paths);
+        $services->hooks->beforeDelete($items, $this->isConfirmed);
 
         $deleted = [];
         foreach ($items as $item) {
             $services->storage->delete($item->path);
             $services->details->delete($item->path);
-            $services->thumbnails->forget($item->path);
+            $services->forget($item->path, $item->isFolder);
             $services->dispatch(new ItemDeleted($item->path, $item->isFolder));
             $deleted[] = $item->path->value;
         }

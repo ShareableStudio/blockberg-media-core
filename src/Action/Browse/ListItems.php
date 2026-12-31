@@ -78,7 +78,7 @@ final class ListItems implements Action
                 array_filter(Permission::cases(), fn (Permission $permission): bool => $services->isAllowed($permission, $this->folder)),
             )),
             'folders' => array_map(fn (StoredItem $item): MediaFolder => new MediaFolder($item->path, $item->modified), $folders),
-            'files' => array_map($services->describe(...), $page),
+            'files' => $services->describeAll($page),
             'total' => $total,
             'page' => $this->page,
             'pages' => max(1, (int) ceil($total / $this->perPage)),

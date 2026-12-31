@@ -142,7 +142,8 @@ final class JpegMetadata
         return $length;
     }
 
-    private static function orientationInTiff(string $tiff): int
+    /** Also for the EXIF data in other files, see {@see ImageInfo::orientation()}. */
+    public static function orientationInTiff(string $tiff): int
     {
         $little = str_starts_with($tiff, 'II');
         if (strlen($tiff) < 14 || (!$little && !str_starts_with($tiff, 'MM'))) {

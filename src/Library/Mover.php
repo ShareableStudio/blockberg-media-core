@@ -32,7 +32,7 @@ final class Mover
 
         $services->storage->move($item->path, $to);
         $services->details->move($item->path, $to);
-        $services->thumbnails->forget($item->path);
+        $services->forget($item->path, $item->isFolder);
         $services->dispatch(new ItemMoved($item->path, $to, $item->isFolder));
     }
 }
