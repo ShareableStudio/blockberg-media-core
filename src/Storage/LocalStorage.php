@@ -29,6 +29,9 @@ final class LocalStorage implements Storage
 {
     private readonly string $root;
 
+    /** So long after it was last written, the request that made a temporary file is gone. */
+    private const ABANDONED_SECONDS = 86400;
+
     /** @var array<string, array{int, array<string, int>}> the names in a folder, with the time they were read for */
     private array $names = [];
 
@@ -118,6 +121,7 @@ final class LocalStorage implements Storage
         }
 
         // Written beside the target first, so nobody ever sees half a file.
+        $this->removeAbandoned(dirname($target));
         $temporary = dirname($target) . '/.upload-' . bin2hex(random_bytes(12));
         $reserved = false;
 
@@ -151,7 +155,7 @@ final class LocalStorage implements Storage
 
         $target = $this->target($to);
         // On a disk that ignores case, `cat.jpg` and `Cat.jpg` are the same file, and changing the case is fine.
-        $sameFile = file_exists($target) && strcasecmp($from->value, $to->value) === 0
+        $sameFile = file_exists($target) && $from->equalsIgnoringCase($to)
             && fileinode($source) !== 0 && fileinode($source) === fileinode($target);
 
         if ($sameFile || is_dir($source)) {
@@ -284,6 +288,19 @@ final class LocalStorage implements Storage
     {
         if ($path->isRoot()) {
             throw new InvalidPathException('This can\'t be done with the main folder.');
+        }
+    }
+
+    /** What is left of requests that were killed while they wrote: nobody sees these files, and they may be large. */
+    private function removeAbandoned(string $folder): void
+    {
+        foreach (@scandir($folder, SCANDIR_SORT_NONE) ?: [] as $name) {
+            $file = $folder . '/' . $name;
+            if (preg_match('/^\.upload-[0-9a-f]{24}$/D', $name) === 1 && !is_link($file) && is_file($file)
+                && (int) @filemtime($file) < time() - self::ABANDONED_SECONDS) {
+                // Another request may be faster.
+                @unlink($file);
+            }
         }
     }
 

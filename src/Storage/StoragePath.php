@@ -107,6 +107,12 @@ final class StoragePath implements \Stringable
         return $this->value === $other->value;
     }
 
+    /** Whether a disk that ignores case takes both for the same: `Ảnh` and `ảnh` too, which strcasecmp() tells apart. */
+    public function equalsIgnoringCase(self $other): bool
+    {
+        return mb_strtolower($this->value, 'UTF-8') === mb_strtolower($other->value, 'UTF-8');
+    }
+
     /** Whether this is the folder itself, or something in it at any depth. */
     public function isWithin(self $folder): bool
     {

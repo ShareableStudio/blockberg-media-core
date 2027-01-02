@@ -63,7 +63,7 @@ final class ListItems implements Action
     {
         $folders = [];
         $files = [];
-        $this->collect($services, $this->folder, $folders, $files);
+        $this->collect($services, $this->folder, self::composed($this->search), $folders, $files);
 
         usort($folders, fn (StoredItem $a, StoredItem $b): int => $this->byName($a, $b));
         usort($files, $this->compare(...));
@@ -89,25 +89,31 @@ final class ListItems implements Action
      * @param list<StoredItem> $folders
      * @param list<StoredItem> $files
      */
-    private function collect(Services $services, StoragePath $folder, array &$folders, array &$files): void
+    private function collect(Services $services, StoragePath $folder, string $search, array &$folders, array &$files): void
     {
         foreach ($services->storage->list($folder) as $item) {
             if (!$services->isAllowed(Permission::View, $item->path)) {
                 continue;
             }
 
-            $matches = $this->search === '' || mb_stripos($item->path->name(), $this->search) !== false;
+            $matches = $search === '' || mb_stripos(self::composed($item->path->name()), $search) !== false;
             if ($item->isFolder) {
                 if ($matches) {
                     $folders[] = $item;
                 }
-                if ($this->search !== '') {
-                    $this->collect($services, $item->path, $folders, $files);
+                if ($search !== '') {
+                    $this->collect($services, $item->path, $search, $folders, $files);
                 }
             } elseif ($matches && $this->isWanted($services, $item)) {
                 $files[] = $item;
             }
         }
+    }
+
+    /** macOS writes a letter and its mark as two characters, people who search mostly as one. */
+    private static function composed(string $text): string
+    {
+        return \Normalizer::normalize($text, \Normalizer::FORM_C) ?: $text;
     }
 
     private function isWanted(Services $services, StoredItem $item): bool

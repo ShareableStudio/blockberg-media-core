@@ -1,6 +1,12 @@
 # Blockberg Media
 
+[![Latest version](https://img.shields.io/packagist/v/blockberg/media)](https://packagist.org/packages/blockberg/media)
+[![CI](https://img.shields.io/github/actions/workflow/status/ShareableStudio/blockberg-media/ci.yml?branch=main&label=CI)](https://github.com/ShareableStudio/blockberg-media/actions/workflows/ci.yml?query=branch%3Amain)
+[![PHP](https://img.shields.io/packagist/dependency-v/blockberg/media/php)](https://packagist.org/packages/blockberg/media)
+
 A free file manager and media library for any PHP app. Works with any editor, or none.
+
+**[Try it in your browser](https://blockberg.dev/demo/media/)**, with nothing to install. Your files stay on your device.
 
 ![The library: folders on the left, pictures in the middle, the details of the chosen one on the right](https://raw.githubusercontent.com/ShareableStudio/blockberg-media/main/docs/images/library.png)
 
@@ -31,7 +37,9 @@ A free file manager and media library for any PHP app. Works with any editor, or
 - No database, no framework, no Node. Packages for Laravel, Symfony and Yii3
 - You decide who may do what, for each action and each folder
 - [Blockberg Floes](#blockberg-floes), our plugins: add your own rules without changing the library
-- Events, an HTTP API, and your own storage when files don't live on the server
+- [Your own look](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/theming.md), dark too: colours, font, title and logo, with a few CSS variables
+- Files on the server, on [Amazon S3 or Cloudflare R2](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/s3.md), or in your own storage
+- Events, an HTTP API, and hooks that ask or refuse before something is changed
 - PHP 8.2 – 8.6, with GD or Imagick for thumbnails and image editing
 
 **Safe by default**
@@ -79,15 +87,20 @@ use Blockberg\Media\{Config, MediaLibrary};
 
 ## Blockberg Floes
 
-A floe is a plugin of Blockberg: a piece of ice next to the big one. `SlugNames` comes with the library and turns
-`Ảnh Đẹp.JPG` into `anh-dep.jpg`:
+A floe is a plugin of Blockberg: a piece of ice next to the big one.
+
+| Floe | What it does | Where |
+|---|---|---|
+| `SlugNames` | Turns `Ảnh Đẹp.JPG` into `anh-dep.jpg` | In the library |
+| `ResizeImages` | Makes large pictures smaller on upload | In the library |
+| `S3Files` | Keeps the files on [Amazon S3 or Cloudflare R2](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/s3.md) | `composer require blockberg/media-s3` |
 
 ```php
-use Blockberg\Media\Floe\SlugNames;
+use Blockberg\Media\Floe\{ResizeImages, SlugNames};
 
 new Config(
     // ...
-    floes: [new SlugNames()],
+    floes: [new SlugNames(), new ResizeImages(2560, 2560)],
 );
 ```
 
@@ -97,6 +110,8 @@ new Config(
 - [The picker](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/picker.md) and [text editors](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/editors.md)
 - [Laravel, Symfony and Yii3](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/frameworks.md)
 - [Configuration](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/configuration.md)
+- [Amazon S3 and Cloudflare R2](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/s3.md)
+- [Theming](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/theming.md): your colours, font, title and logo
 - [Blockberg Floes](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/floes.md): use one, or write your own
 - [HTTP API](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/http-api.md)
 - [Security, and the rule nginx needs](https://github.com/ShareableStudio/blockberg-media/blob/main/docs/security.md)
@@ -106,6 +121,10 @@ new Config(
 
 The idea started with [fileimagemanager](https://github.com/radekhulan/fileimagemanager) by Radek Hulán. The code
 of Blockberg Media is written from scratch.
+
+## Author
+
+Yang <yang@shareable.studio>, Shareable.Studio · <https://blockberg.dev>
 
 ## Licence
 

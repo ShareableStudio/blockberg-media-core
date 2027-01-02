@@ -73,6 +73,11 @@ final class UrlDownload
         $path = (string) parse_url($from->url, PHP_URL_PATH);
         $base = substr($from->url, 0, (int) strpos($from->url, '/', strlen($scheme) + 3));
 
+        // Only other values for the same page.
+        if (str_starts_with($location, '?')) {
+            return $base . $path . $location;
+        }
+
         return $base . (str_starts_with($location, '/') ? $location : substr($path, 0, (int) strrpos($path, '/') + 1) . $location);
     }
 }

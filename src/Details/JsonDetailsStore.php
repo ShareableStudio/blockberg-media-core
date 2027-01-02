@@ -57,6 +57,9 @@ final class JsonDetailsStore implements ReadsManyDetails
             $details = $this->get($from);
             $this->put($from, new Details());
             $this->put($to, $details);
+            if (!$this->files->isSamePlace(self::AREA, $from, $to)) {
+                $this->forget($to);
+            }
             $this->files->move(self::AREA, $from, $to);
         });
     }
@@ -65,6 +68,7 @@ final class JsonDetailsStore implements ReadsManyDetails
     {
         $this->files->locked(function () use ($from, $to): void {
             $this->put($to, $this->get($from));
+            $this->forget($to);
             $this->files->copy(self::AREA, $from, $to);
         });
     }
@@ -75,6 +79,12 @@ final class JsonDetailsStore implements ReadsManyDetails
             $this->put($path, new Details());
             $this->files->delete(self::AREA, $path);
         });
+    }
+
+    /** What an earlier folder of this name left must not become the texts of this one. */
+    private function forget(StoragePath $folder): void
+    {
+        $this->files->delete(self::AREA, $folder);
     }
 
     private function put(StoragePath $file, Details $details): void

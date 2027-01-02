@@ -71,6 +71,30 @@ final class JpegMetadata
         return 1;
     }
 
+    /** The segments with the colour profile, when it is one for RGB. */
+    public static function rgbProfile(string $jpeg): string
+    {
+        $profile = '';
+        try {
+            foreach (self::segments($jpeg) as [$marker, $segment]) {
+                if ($marker === 0xE2 && substr($segment, 4, 12) === "ICC_PROFILE\0") {
+                    // The first one holds the header, which names the colours.
+                    if ($profile === '' && substr($segment, 34, 4) !== 'RGB ') {
+                        return '';
+                    }
+                    $profile .= $segment;
+                }
+                if ($marker === 0xDA) {
+                    break;
+                }
+            }
+        } catch (ImageException) {
+            // Damaged behind the header, as in orientation().
+        }
+
+        return $profile;
+    }
+
     /**
      * The parts of the file between its start and end marker. A part with pixels includes the pixels. Anything after
      * the end marker is left out: phones put more pictures there, with metadata of their own.

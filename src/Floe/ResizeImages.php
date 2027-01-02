@@ -47,8 +47,8 @@ final class ResizeImages implements ChangesUploads
 
         $content = (string) file_get_contents($upload->path);
         $orientation = ImageInfo::orientation($content, $upload->mime);
-        // The drivers turn only a JPEG upright, and leave out what says how to turn it.
-        if ($orientation !== 1 && $upload->mime !== 'image/jpeg') {
+        // Turned by some programs, but not by browsers and the drivers, which leave out what says how to turn it.
+        if ($orientation !== ImageInfo::shownOrientation($content, $upload->mime)) {
             return null;
         }
 

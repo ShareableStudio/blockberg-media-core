@@ -25,7 +25,6 @@ use Blockberg\Media\Exception\NotFoundException;
 use Blockberg\Media\Image\ImageDriver;
 use Blockberg\Media\Image\ImageInfo;
 use Blockberg\Media\Image\ImageSizes;
-use Blockberg\Media\Image\JpegMetadata;
 use Blockberg\Media\Image\Thumbnails;
 use Blockberg\Media\Security\FileTypeGuard;
 use Blockberg\Media\Security\UrlDownload;
@@ -220,8 +219,8 @@ final class Services
             fclose($stream);
         }
 
-        $isJpeg = $this->types->typeOf($item->path)?->mime === 'image/jpeg';
-        $size = ImageInfo::fromString($header)?->upright($isJpeg ? JpegMetadata::orientation($header) : 1);
+        $size = ImageInfo::fromString($header);
+        $size = $size?->upright(ImageInfo::shownOrientation($header, $size->mime));
 
         return $size === null ? null : [$size->width, $size->height];
     }

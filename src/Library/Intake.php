@@ -32,11 +32,17 @@ final class Intake
         $path = FileName::free($path, $services->isTaken(...));
         $services->hooks->beforeUpload($path, $services->types->checkFileName($path)->mime, $file->size());
 
+        // Of a file that was removed in another way than through the library. Damaged details stop the upload here.
+        $left = $services->details->get($path);
+
         $content = $file->open();
         try {
             $services->storage->write($path, $content);
         } finally {
             fclose($content);
+        }
+        if ($left->alt !== '' || $left->caption !== '') {
+            $services->details->delete($path);
         }
 
         $stored = $services->describePath($path);

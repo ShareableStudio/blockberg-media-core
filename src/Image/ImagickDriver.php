@@ -51,7 +51,7 @@ final class ImagickDriver implements ImageDriver
         try {
             // The format is named, so ImageMagick never guesses it and never starts one of its helper programs.
             $image->readImage(self::FORMATS[$sourceMime] . ':' . $source . '[0]');
-            $this->apply($image, $sourceMime === 'image/jpeg' ? JpegMetadata::orientation((string) file_get_contents($source)) : 1, $edit);
+            $this->apply($image, ImageInfo::shownOrientation((string) file_get_contents($source), $sourceMime), $edit);
 
             if ($targetMime === 'image/jpeg') {
                 $image->setImageBackgroundColor('white');

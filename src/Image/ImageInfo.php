@@ -51,7 +51,27 @@ final class ImageInfo
         return $orientation >= 5 ? new self($this->height, $this->width, $this->mime) : $this;
     }
 
-    /** The EXIF orientation, 1 to 8. The drivers turn a JPEG upright, but not a PNG or WebP. */
+    /**
+     * How browsers turn the picture, 1 to 8, and so how the drivers do: what is saved has to be what was seen. They turn
+     * a PNG only when it says so before the pixels, and a WebP never.
+     */
+    public static function shownOrientation(string $content, string $mime): int
+    {
+        if ($mime === 'image/png') {
+            foreach (self::parts($content, $mime) as $name => $place) {
+                if ($name === 'eXIf') {
+                    return self::orientation($content, $mime);
+                }
+                if ($name === 'IDAT') {
+                    break;
+                }
+            }
+        }
+
+        return $mime === 'image/jpeg' ? JpegMetadata::orientation($content) : 1;
+    }
+
+    /** The EXIF orientation, 1 to 8, as the file has it. */
     public static function orientation(string $content, string $mime): int
     {
         if ($mime === 'image/jpeg') {
@@ -97,7 +117,7 @@ final class ImageInfo
      *
      * @return \Generator<string, array{int, int}> name => where its data starts, and how long it is
      */
-    private static function parts(string $content, string $mime): \Generator
+    public static function parts(string $content, string $mime): \Generator
     {
         $isPng = $mime === 'image/png';
         if (!$isPng && $mime !== 'image/webp') {

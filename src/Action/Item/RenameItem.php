@@ -55,7 +55,7 @@ final class RenameItem implements Action
 
         if (!$this->path->equals($this->to)) {
             // Told before a floe asks something. A name that differs only in case may be the same file: the storage knows.
-            if (strcasecmp($this->path->value, $this->to->value) !== 0 && $services->isTaken($this->to)) {
+            if (!$this->path->equalsIgnoringCase($this->to) && $services->isTaken($this->to)) {
                 throw new ConflictException('Something with this name exists already.');
             }
             $services->hooks->beforeRename($item, $this->to, $this->isConfirmed);

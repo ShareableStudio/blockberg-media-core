@@ -93,7 +93,7 @@ final class PrivateFiles implements DataStorage
         }
 
         $target = $this->place($area, $to);
-        if (is_dir($target) && strcasecmp($source, $target) !== 0) {
+        if (is_dir($target) && !$this->isSamePlace($area, $from, $to)) {
             LocalFiles::delete($target);
         }
         if (!is_dir(dirname($target))) {
@@ -102,6 +102,14 @@ final class PrivateFiles implements DataStorage
         if (!@rename($source, $target)) {
             throw new StorageException(sprintf('Could not move "%s".', $source));
         }
+    }
+
+    /** On a disk that ignores case, two paths can be one folder. */
+    public function isSamePlace(string $area, StoragePath $one, StoragePath $other): bool
+    {
+        $inode = (int) @fileinode($this->place($area, $one));
+
+        return $one->equalsIgnoringCase($other) && $inode !== 0 && $inode === (int) @fileinode($this->place($area, $other));
     }
 
     public function copy(string $area, StoragePath $from, StoragePath $to): void
